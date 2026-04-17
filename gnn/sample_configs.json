@@ -1,0 +1,106 @@
+[
+    {
+        "name": "sample_0",
+        "params": {
+            "TimeShower:alphaSvalue": 0.098,
+            "SpaceShower:alphaSvalue": 0.138,
+            "SigmaProcess:alphaSvalue": 0.118,
+            "MultipartonInteractions:coreRadius": 0.72,
+            "MultipartonInteractions:coreFraction": 0.8,
+            "MultipartonInteractions:ecmPow": 0.033
+        },
+        "chi2": 40.6718,
+        "hdf5": "data/sample_0.h5"
+    },
+    {
+        "name": "sample_1",
+        "params": {
+            "TimeShower:alphaSvalue": 0.138,
+            "SpaceShower:alphaSvalue": 0.118,
+            "SigmaProcess:alphaSvalue": 0.118,
+            "MultipartonInteractions:coreRadius": 0.62,
+            "MultipartonInteractions:coreFraction": 0.5,
+            "MultipartonInteractions:ecmPow": 0.01
+        },
+        "chi2": 17.2818,
+        "hdf5": "data/sample_1.h5"
+    },
+    {
+        "name": "sample_2",
+        "params": {
+            "TimeShower:alphaSvalue": 0.118,
+            "SpaceShower:alphaSvalue": 0.098,
+            "SigmaProcess:alphaSvalue": 0.098,
+            "MultipartonInteractions:coreRadius": 0.62,
+            "MultipartonInteractions:coreFraction": 0.3,
+            "MultipartonInteractions:ecmPow": 0.022
+        },
+        "chi2": 44.3535,
+        "hdf5": "data/sample_2.h5"
+    },
+    {
+        "name": "sample_3",
+        "params": {
+            "TimeShower:alphaSvalue": 0.138,
+            "SpaceShower:alphaSvalue": 0.118,
+            "SigmaProcess:alphaSvalue": 0.118,
+            "MultipartonInteractions:coreRadius": 0.72,
+            "MultipartonInteractions:coreFraction": 0.3,
+            "MultipartonInteractions:ecmPow": 0.022
+        },
+        "chi2": 126.0233,
+        "hdf5": "data/sample_3.h5"
+    },
+    {
+        "name": "sample_4",
+        "params": {
+            "TimeShower:alphaSvalue": 0.118,
+            "SpaceShower:alphaSvalue": 0.098,
+            "SigmaProcess:alphaSvalue": 0.098,
+            "MultipartonInteractions:coreRadius": 0.42,
+            "MultipartonInteractions:coreFraction": 0.5,
+            "MultipartonInteractions:ecmPow": 0.01
+        },
+        "chi2": 74.2879,
+        "hdf5": "data/sample_4.h5"
+    },
+    {
+        "name": "sample_5",
+        "params": {
+            "TimeShower:alphaSvalue": 0.138,
+            "SpaceShower:alphaSvalue": 0.118,
+            "SigmaProcess:alphaSvalue": 0.138,
+            "MultipartonInteractions:coreRadius": 0.42,
+            "MultipartonInteractions:coreFraction": 0.8,
+            "MultipartonInteractions:ecmPow": 0.033
+        },
+        "chi2": 70.2573,
+        "hdf5": "data/sample_5.h5"
+    },
+    {
+        "name": "sample_6",
+        "params": {
+            "TimeShower:alphaSvalue": 0.098,
+            "SpaceShower:alphaSvalue": 0.138,
+            "SigmaProcess:alphaSvalue": 0.138,
+            "MultipartonInteractions:coreRadius": 0.62,
+            "MultipartonInteractions:coreFraction": 0.5,
+            "MultipartonInteractions:ecmPow": 0.022
+        },
+        "chi2": 44.3524,
+        "hdf5": "data/sample_6.h5"
+    },
+    {
+        "name": "sample_7",
+        "params": {
+            "TimeShower:alphaSvalue": 0.118,
+            "SpaceShower:alphaSvalue": 0.098,
+            "SigmaProcess:alphaSvalue": 0.138,
+            "MultipartonInteractions:coreRadius": 0.42,
+            "MultipartonInteractions:coreFraction": 0.8,
+            "MultipartonInteractions:ecmPow": 0.033
+        },
+        "chi2": 125.342,
+        "hdf5": "data/sample_7.h5"
+    }
+]

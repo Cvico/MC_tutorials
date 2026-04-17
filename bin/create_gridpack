@@ -1,0 +1,173 @@
+#!/bin/bash
+# Produces a gridpack from a given cards folder, automatically detecting
+# the generator and order (LO/NLO).
+# Usage: create_gridpack <path/to/cards_folder>
+source utils/utils.sh
+
+# Resolve the Python interpreter: prefer the one installed by setup.sh,
+# then fall back to python3 / python on PATH.
+
+if [[ -z "$1" ]]; then
+    echo "Usage: create_gridpack <path/to/cards_folder>"
+    exit 1
+fi
+
+# ---------------------------------------------------------------------------
+# Setup common paths
+# ---------------------------------------------------------------------------
+PROC_FOLDER=$( basename "$1" )
+# Support both absolute and relative paths
+if [[ "$1" = /* ]]; then
+    INPUT_DIR="$1"
+else
+    INPUT_DIR="$HERE/$1"
+fi
+PROC_CARD="$INPUT_DIR/${PROC_FOLDER%/}_proc_card.dat"
+RUN_CARD="$INPUT_DIR/${PROC_FOLDER%/}_run_card.dat"
+CUSTOMIZE_CARDS="$INPUT_DIR/${PROC_FOLDER%/}_customizecards.dat"
+
+# ---------------------------------------------------------------------------
+# Generator detection
+# ---------------------------------------------------------------------------
+detect_generator() {
+    if [[ -f "$PROC_CARD" ]]; then
+        echo "madgraph"
+    elif [[ -f "$INPUT_DIR/powheg.process" ]]; then
+        echo "powheg"
+    else
+        echo "unknown"
+    fi
+}
+
+# ---------------------------------------------------------------------------
+# MadGraph: detect LO vs NLO from proc_card content
+#   NLO processes contain '[QCD]' in the generate/add process lines
+# ---------------------------------------------------------------------------
+detect_mg_order() {
+    if grep -qiE '\[QCD\]' "$PROC_CARD"; then
+        echo "nlo"
+    else
+        echo "lo"
+    fi
+}
+
+# ---------------------------------------------------------------------------
+# MadGraph LO gridpack
+# ---------------------------------------------------------------------------
+run_madgraph_lo() {
+    local workdir="$HERE/PROCESSES/${PROC_FOLDER}"
+    mkdir -p "$workdir"
+    pushd "$workdir" &> /dev/null
+
+    color_msg "MadGraph LO — compiling process in $workdir" "green"
+    python "$MGPATH/MG5_aMC_v2_9_27/bin/mg5_aMC" "$PROC_CARD"
+
+    # Copy run card
+    cp "$RUN_CARD" "$PROC_FOLDER/Cards/run_card.dat" 2>/dev/null || true
+
+    # Build makegrid.dat
+    rm -f makegrid.dat; touch makegrid.dat
+    if [[ -f "$CUSTOMIZE_CARDS" ]]; then
+        cat "$CUSTOMIZE_CARDS" >> makegrid.dat
+    fi
+    echo "launch" >> makegrid.dat
+
+    # Produce gridpack
+    cat makegrid.dat | $PYTHON "$PROC_FOLDER/bin/generate_events" pilotrun
+    mv "$PROC_FOLDER/pilotrun_gridpack.tar.gz" "$workdir/${PROC_FOLDER}_gridpack.tar.gz"
+
+    color_msg "LO gridpack created: ${PROC_FOLDER}_gridpack.tar.gz" "green"
+    popd &> /dev/null
+}
+
+# ---------------------------------------------------------------------------
+# MadGraph NLO gridpack
+# ---------------------------------------------------------------------------
+run_madgraph_nlo() {
+    local workdir="$HERE/PROCESSES/${PROC_FOLDER}"
+    mkdir -p "$workdir"
+    pushd "$workdir" &> /dev/null
+
+    color_msg "MadGraph NLO (aMC@NLO) — compiling process in $workdir" "green"
+    python "$MGPATH/MG5_aMC_v2_9_27/bin/mg5_aMC" "$PROC_CARD"
+
+    # Copy run card (NLO run_card must have aMC@NLO settings)
+    cp "$RUN_CARD" "$PROC_FOLDER/Cards/run_card.dat" 2>/dev/null || true
+
+    # Build makegrid.dat
+    rm -f makegrid.dat; touch makegrid.dat
+    echo "shower=OFF" > makegrid.dat
+    echo "reweight=OFF" >> makegrid.dat
+    echo "done" >> makegrid.dat
+    if [[ -f "$CUSTOMIZE_CARDS" ]]; then
+        cat "$CUSTOMIZE_CARDS" >> makegrid.dat
+    fi
+    echo "" >> makegrid.dat
+    echo "done" >> makegrid.dat
+
+    # Produce NLO gridpack
+    cat makegrid.dat | python "$PROC_FOLDER/bin/generate_events" -n pilotrun
+    mv "$PROC_FOLDER/pilotrun_gridpack.tar.gz" "$workdir/${PROC_FOLDER}_gridpack.tar.gz"
+
+    # Create a run script to be used by the gridpack jobs
+    cat > "$workdir/run.sh" << 'EOF'
+#!/bin/bash
+# This script will be included in the gridpack and executed by the jobs
+# It should run the event generation using the gridpack contents
+
+# Takes three inputs: number of events, number of cores and seed
+NEVENTS="$1"
+NCORES="$2"
+SEED="$3"
+
+# Create a temporary runscript.dat with the commands passed to aMC@NLO
+echo "run_mode = 2" > runscript.dat
+echo "shower = OFF" >> runscript.dat
+echo "reweight = OFF" >> runscript.dat
+echo "done" >> runscript.dat
+echo "set nevents ${NEVENTS}" >> runscript.dat
+echo "set iseed ${SEED}" >> runscript.dat
+echo "set nb_core ${NCORES}" >> runscript.dat
+echo "done" >> runscript.dat
+EOF
+
+    echo "# Now run the event generation using the gridpack contents" >> run.sh
+    echo "cat runscript.dat | python ${PROC_FOLDER}/bin/generate_events -ox -n temp_run" >> run.sh
+    echo "# Now move the output to the main folder" >> run.sh
+    echo "mv ${PROC_FOLDER}/Events/temp_run/events.lhe.gz ." >> run.sh
+
+    # Make it executable
+    chmod +x run.sh
+
+    # And now pack it up
+    tar -zcvf ${PROC_FOLDER}_gridpack.tar.gz run.sh ${PROC_FOLDER}
+
+    color_msg "NLO gridpack created: ${PROC_FOLDER}_gridpack.tar.gz" "green"
+    popd &> /dev/null
+}
+
+# ---------------------------------------------------------------------------
+# Main dispatch
+# ---------------------------------------------------------------------------
+GENERATOR=$( detect_generator )
+color_msg "Detected generator: $GENERATOR" "blue"
+
+case "$GENERATOR" in
+    madgraph)
+        ORDER=$( detect_mg_order )
+        color_msg "MadGraph order: $ORDER" "blue"
+        case "$ORDER" in
+            lo)  run_madgraph_lo  ;;
+            nlo) run_madgraph_nlo ;;
+        esac
+        ;;
+    powheg)
+        color_msg "Powheg gridpack creation not implemented yet." "red"
+        ;;
+    *)
+        echo "Error: could not identify a supported generator from the input folder."
+        echo "  Expected a MadGraph proc_card at: $PROC_CARD"
+        exit 1
+        ;;
+esac
+

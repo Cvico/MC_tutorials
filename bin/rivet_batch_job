@@ -1,0 +1,25 @@
+#!/bin/bash
+# Worker-node script executed by HTCondor for a single shower batch job.
+
+# ---------------------------------------------------------------------------
+# Arguments
+# ---------------------------------------------------------------------------
+if [[ $# -ne 2 ]]; then
+    echo "Usage: rivet_batch_job <HEPMC_FILE> <BATCH_ID> " >&2
+    exit 1
+fi
+
+
+REPO_ROOT="/afs/cern.ch/work/c/cvicovil/private/analyses/mc-tune-exercise/"
+HEPMC_FILE="${1}"
+BATCH_ID="${2}"
+
+# ---------------------------------------------------------------------------
+# Run rivet
+# ---------------------------------------------------------------------------
+pushd "${REPO_ROOT}/CMSSW_14_2_0/src" > /dev/null
+cmsenv
+popd > /dev/null
+
+rivet -a CMS_2017_I1635889 ${HEPMC_FILE} -o ${HEPMC_FILE/hepmc/}_${BATCH_ID}.yoda 
+echo "shower_batch_job finished successfully."

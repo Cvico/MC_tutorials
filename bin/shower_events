@@ -1,0 +1,179 @@
+#!/usr/bin/env python3
+"""
+Shower LHE events with Pythia8 MLM matching and write HepMC2 output.
+
+For each batch*.lhe.gz found in EVENTS_DIR, runs the shower_mlm binary
+and writes a matching batch*.hepmc file to OUTPUT_DIR.
+
+The shower_mlm binary is compiled automatically from src/shower_mlm.cc
+the first time this script is run (or when --recompile is passed).
+
+Usage:
+    shower_events --events-dir path/to/events \\
+                  --config     cards/shower_mlm.cmnd \\
+                  --output     path/to/showered \\
+                  [--recompile]
+"""
+
+import argparse
+import glob
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+# ---------------------------------------------------------------------------
+# Paths derived from the location of this script
+# ---------------------------------------------------------------------------
+REPO_ROOT  = Path(__file__).resolve().parent.parent
+SRC_FILE   = REPO_ROOT / "src" / "shower_mlm.cc"
+BINARY     = REPO_ROOT / "bin" / "shower_mlm"
+PYTHIA_CFG = REPO_ROOT / "libraries" / "pythia8" / "bin" / "pythia8-config"
+
+
+# ---------------------------------------------------------------------------
+# Compilation
+# ---------------------------------------------------------------------------
+
+def get_compile_flags() -> list[str]:
+    """Return the full compile+link flag list for shower_mlm."""
+    def cfg(*args) -> list[str]:
+        result = subprocess.run(
+            [str(PYTHIA_CFG)] + list(args),
+            check=True, capture_output=True, text=True,
+        )
+        return result.stdout.split()
+
+    return (
+        cfg("--cxxflags")
+        + ["-DHEPMC2"]          # enable HepMC2 code paths in shower_mlm.cc
+        + cfg("--ldflags")
+        + cfg("--hepmc2")
+    )
+
+
+def compile_binary(force: bool = False) -> None:
+    """Compile src/shower_mlm.cc -> bin/shower_mlm if needed."""
+    if BINARY.exists() and not force:
+        print(f"Binary up-to-date: {BINARY}")
+        return
+
+    if not SRC_FILE.exists():
+        sys.exit(f"Error: source file not found: {SRC_FILE}")
+    if not PYTHIA_CFG.exists():
+        sys.exit(f"Error: pythia8-config not found: {PYTHIA_CFG}")
+
+    flags = get_compile_flags()
+    cmd   = ["g++", "-o", str(BINARY), str(SRC_FILE)] + flags
+
+    print("Compiling shower_mlm...")
+    print("  " + " ".join(cmd))
+    result = subprocess.run(cmd, capture_output=True, text=True)
+
+    if result.returncode != 0:
+        print(result.stderr)
+        sys.exit("Compilation failed.")
+
+    BINARY.chmod(0o755)
+    print(f"Compiled -> {BINARY}\n")
+
+
+# ---------------------------------------------------------------------------
+# Argument parsing
+# ---------------------------------------------------------------------------
+
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        description="Shower LHE batches through Pythia8 MLM and write HepMC2.",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog=__doc__,
+    )
+    parser.add_argument(
+        "--events-dir", required=True,
+        help="Directory containing batch*.lhe.gz files.",
+    )
+    parser.add_argument(
+        "--config", required=True,
+        help="Pythia8 .cmnd configuration file.",
+    )
+    parser.add_argument(
+        "--output", required=True,
+        help="Output directory for batch*.hepmc files.",
+    )
+    parser.add_argument(
+        "--recompile", action="store_true",
+        help="Force recompilation of shower_mlm even if the binary exists.",
+    )
+    return parser.parse_args()
+
+
+# ---------------------------------------------------------------------------
+# Main
+# ---------------------------------------------------------------------------
+
+def main() -> None:
+    args = parse_args()
+
+    events_dir = Path(args.events_dir).resolve()
+    config     = Path(args.config).resolve()
+    output_dir = Path(args.output).resolve()
+
+    # Validate inputs
+    if not events_dir.is_dir():
+        sys.exit(f"Error: events directory not found: {events_dir}")
+    if not config.exists():
+        sys.exit(f"Error: config file not found: {config}")
+
+    output_dir.mkdir(parents=True, exist_ok=True)
+
+    # Compile if needed
+    compile_binary(force=args.recompile)
+
+    # Discover LHE files (batch1.lhe.gz, batch2.lhe.gz, ...)
+    lhe_files = sorted(
+        events_dir.glob("batch*.lhe.gz"),
+        key=lambda p: int(re.search(r"batch(\d+)", p.name).group(1)),
+    )
+
+    if not lhe_files:
+        sys.exit(f"No batch*.lhe.gz files found in {events_dir}")
+
+    print(f"Found {len(lhe_files)} LHE file(s) in {events_dir}")
+    print(f"Config  : {config}")
+    print(f"Output  : {output_dir}\n")
+
+    # Run shower for each batch
+    errors = []
+    for lhe_path in lhe_files:
+        batch_id   = re.search(r"batch(\d+)", lhe_path.name).group(1)
+        hepmc_path = output_dir / f"batch{batch_id}.hepmc"
+
+        print(f"  [{batch_id:>3}] {lhe_path.name} -> {hepmc_path.name}")
+
+        cmd = [
+            str(BINARY),
+            "-c",       str(config),
+            "--lhef",   str(lhe_path),
+            "--hepmc",  str(hepmc_path),
+        ]
+
+        log_path = output_dir / f"batch{batch_id}.log"
+        with open(log_path, "w") as log:
+            result = subprocess.run(cmd, stdout=log, stderr=subprocess.STDOUT)
+
+        if result.returncode != 0:
+            print(f"       ERROR (see {log_path})")
+            errors.append(lhe_path.name)
+        else:
+            print(f"       OK    (log: {log_path})")
+
+    # Summary
+    print(f"\nDone: {len(lhe_files) - len(errors)}/{len(lhe_files)} jobs succeeded.")
+    if errors:
+        print("Failed batches:", ", ".join(errors))
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()

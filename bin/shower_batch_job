@@ -1,0 +1,74 @@
+#!/bin/bash
+# Worker-node script executed by HTCondor for a single shower batch job.
+# Runs the Pythia8 MLM shower binary on one LHE file and writes a HepMC2 file.
+#
+# The binary and all libraries live on AFS and are accessed directly — no file
+# transfer is needed as long as the compute node has AFS access (standard at CERN).
+#
+# Usage: shower_batch_job <config_path> <lhe_path> <batch_id> <output_dir>
+
+set -euo pipefail
+
+# ---------------------------------------------------------------------------
+# Arguments
+# ---------------------------------------------------------------------------
+if [[ $# -ne 3 ]]; then
+    echo "Usage: shower_batch_job <config_path> <lhe_path> <batch_id> " >&2
+    exit 1
+fi
+
+CONFIG="$1"
+LHE_FILE="$2"
+BATCH_ID="$3"
+
+# Derive the repository root from this script's location so all paths are
+# absolute and work correctly on any worker node with AFS access.
+REPO_ROOT="${HERE}"
+
+BINARY="${REPO_ROOT}/bin/shower_mlm"
+HEPMC_OUT="batch${BATCH_ID}.hepmc"
+LOG_OUT="batch${BATCH_ID}.log"
+
+echo "=== shower_batch_job ==="
+echo "  repo_root : $REPO_ROOT"
+echo "  config    : $CONFIG"
+echo "  lhe_file  : $LHE_FILE"
+echo "  batch_id  : $BATCH_ID"
+echo "  output    : $HEPMC_OUT"
+echo "  log       : $LOG_OUT"
+echo "========================"
+
+# ---------------------------------------------------------------------------
+# Environment — set library search paths from the local installations
+# ---------------------------------------------------------------------------
+export LD_LIBRARY_PATH="${REPO_ROOT}/libraries/hepmc/lib:${REPO_ROOT}/libraries/pythia8/lib:${REPO_ROOT}/libraries/fastjet/lib:${LD_LIBRARY_PATH:-}"
+
+# ---------------------------------------------------------------------------
+# Pre-flight checks
+# ---------------------------------------------------------------------------
+if [[ ! -f "$BINARY" ]]; then
+    echo "Error: shower_mlm binary not found: $BINARY" >&2
+    echo "       Run 'shower_events' locally once to compile it, or pass --recompile." >&2
+    exit 1
+fi
+
+if [[ ! -f "$CONFIG" ]]; then
+    echo "Error: config file not found: $CONFIG" >&2
+    exit 1
+fi
+
+if [[ ! -f "$LHE_FILE" ]]; then
+    echo "Error: LHE file not found: $LHE_FILE" >&2
+    exit 1
+fi
+
+# ---------------------------------------------------------------------------
+# Run shower
+# ---------------------------------------------------------------------------
+"$BINARY" \
+    -c      "$CONFIG"   \
+    --lhef  "$LHE_FILE" \
+    --hepmc "$HEPMC_OUT" \
+    2>&1 | tee "$LOG_OUT"
+
+echo "shower_batch_job finished successfully."

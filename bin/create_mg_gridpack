@@ -1,0 +1,51 @@
+#!/bin/bash
+# Produces a MadGraph gridpack from a given cards folder.
+# Usage: create_mg_gridpack_lo <path/to/proc_folder>
+source utils/utils.sh
+
+if [[ -z "$1" ]]; then
+    echo "Usage: create_mg_gridpack_lo <path/to/proc_folder>"
+    exit 1
+fi
+
+# ---------------------------------------------------------------------------
+# Setup paths
+# ---------------------------------------------------------------------------
+PROC_FOLDER=$( basename "$1" )
+WORKDIR="$HERE/PROCESSES/${PROC_FOLDER}"
+PROC_CARD="$HERE/$1/${PROC_FOLDER%/}_proc_card.dat"
+RUN_CARD="$HERE/$1/${PROC_FOLDER%/}_run_card.dat"
+CUSTOMIZE_CARDS="$HERE/$1/${PROC_FOLDER%/}_customizecards.dat"
+mkdir -p "$WORKDIR"
+
+pushd "$WORKDIR" &> /dev/null
+
+# ---------------------------------------------------------------------------
+# Step 1 - Compile the process with MG5
+# ---------------------------------------------------------------------------
+color_msg "Compiling process in $WORKDIR" "green"
+python "$MGPATH/MG5_aMC_v2_9_27/bin/mg5_aMC" "$PROC_CARD"
+
+# Copy run card from the cards folder
+cp "$RUN_CARD" "$PROC_FOLDER/Cards/run_card.dat" 2>/dev/null || true
+
+# ---------------------------------------------------------------------------
+# Step 2 - Build makegrid.dat
+# ---------------------------------------------------------------------------
+rm -f makegrid.dat; touch makegrid.dat
+
+# Prepend any customization cards
+if [[ -f "$CUSTOMIZE_CARDS" ]]; then
+    cat "$CUSTOMIZE_CARDS" >> makegrid.dat
+fi
+
+# LO-specific: launch command for makegrid.dat
+echo "launch" >> makegrid.dat
+
+# ---------------------------------------------------------------------------
+# Step 3 - Gridpack production (LO - MG5 handles it automatically)
+# ---------------------------------------------------------------------------
+cat makegrid.dat | python "$PROC_FOLDER/bin/generate_events" pilotrun
+mv "$PROC_FOLDER/pilotrun_gridpack.tar.gz" "$WORKDIR/${PROC_FOLDER}_gridpack.tar.gz"
+color_msg "LO gridpack created: ${PROC_FOLDER}_gridpack.tar.gz" "green"
+

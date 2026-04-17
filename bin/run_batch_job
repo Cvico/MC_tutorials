@@ -1,0 +1,80 @@
+#!/bin/bash
+# Worker-node script executed by HTCondor for a single gridpack batch job.
+# The gridpack tarball is transferred to the node by HTCondor via
+# transfer_input_files and is available in the current working directory.
+#
+# Usage: run_batch_job <mode> <gridpack_tarball> <n_events> <seed> <batch_id>
+
+set -euo pipefail
+
+# ---------------------------------------------------------------------------
+# Arguments
+# ---------------------------------------------------------------------------
+if [[ $# -ne 5 ]]; then
+    echo "Usage: run_batch_job <mode> <gridpack_tarball> <n_events> <seed> <batch_id>" >&2
+    exit 1
+fi
+
+MODE="$1"
+GRIDPACK_TARBALL="$2"
+N_EVENTS="$3"
+SEED="$4"
+BATCH_ID="$5"
+OUTPUT_NAME="batch${BATCH_ID}.lhe.gz"
+
+echo "=== run_batch_job ==="
+echo "  mode     : $MODE"
+echo "  gridpack : $GRIDPACK_TARBALL"
+echo "  events   : $N_EVENTS"
+echo "  seed     : $SEED"
+echo "  batch_id : $BATCH_ID"
+echo "  output   : $OUTPUT_NAME"
+echo "====================="
+
+# ---------------------------------------------------------------------------
+# Mode: MadGraph LO
+# ---------------------------------------------------------------------------
+run_mg_lo() {
+    tar -xzf "$GRIDPACK_TARBALL"
+
+    # Only unpack if it has not been untarred yet
+
+    if [[ ! -f "run.sh" ]]; then
+        tar -xzf "$GRIDPACK_TARBALL"
+    fi
+
+    ./run.sh "$N_EVENTS" "$SEED" 1
+    mv events.lhe.gz "$OUTPUT_NAME"
+}
+
+# ---------------------------------------------------------------------------
+# Mode: MadGraph NLO 
+# ---------------------------------------------------------------------------
+run_mg_nlo() {
+     if [[ ! -f "run.sh" ]]; then
+        tar -xzf "$GRIDPACK_TARBALL"
+    fi
+    ./run.sh "$N_EVENTS" "$SEED" 1
+    mv events.lhe.gz "$OUTPUT_NAME"
+}
+
+# ---------------------------------------------------------------------------
+# Mode: Powheg
+# ---------------------------------------------------------------------------
+run_powheg() {
+    echo "Error: Powheg mode is not yet implemented." >&2
+    exit 1
+}
+
+# ---------------------------------------------------------------------------
+# Dispatch
+# ---------------------------------------------------------------------------
+case "$MODE" in
+    mg-lo)   run_mg_lo   ;;
+    mg-nlo)  run_mg_nlo  ;;
+    powheg)  run_powheg  ;;
+    *)
+        echo "Error: unknown mode '$MODE'." >&2
+        exit 1
+        ;;
+esac

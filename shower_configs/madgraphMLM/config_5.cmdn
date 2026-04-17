@@ -1,0 +1,64 @@
+! shower_mlm.cmnd
+! Pythia8 settings for showering MadGraph LO events with kT-MLM jet matching.
+!
+! This file is used as template to generate other configuration files.
+! The LHE input path and HepMC output path are overridden per-job by the
+! Python driver (bin/shower_events) via --lhef / --hepmc flags.
+
+! -----------------------------------------------------------------------
+! General run settings
+! -----------------------------------------------------------------------
+! Set to the number of events in the LHE file, or leave unset to process all.
+! Main:numberOfEvents = 1000
+Main:timesAllowErrors     = 10
+
+! -----------------------------------------------------------------------
+! HepMC output (path is set via --hepmc on the command line)
+! -----------------------------------------------------------------------
+Main:HepMC                = on
+HepMC:output              = events.hepmc   ! overridden per-job
+
+! -----------------------------------------------------------------------
+! Beam and input settings
+! -----------------------------------------------------------------------
+Beams:frameType           = 4     ! LHEF input
+Beams:LHEF                = undefined.lhe.gz   ! overridden per-job
+Check:epTolErr            = 2e-2  ! be forgiving with MG momentum rounding
+
+! -----------------------------------------------------------------------
+! MLM jet matching (kT-MLM scheme)
+! Tune qCut and nJetMax to match your MG card settings.
+! Do not change these
+! -----------------------------------------------------------------------
+JetMatching:merge         = on
+JetMatching:scheme        = 1      ! kT-MLM
+JetMatching:setMad        = on     ! read xqcut/njet from LHE header
+JetMatching:qCut          = 30.0   ! should match xqcut in MG run_card
+JetMatching:coneRadius    = 1.0
+JetMatching:etaJetMax     = 10.0
+JetMatching:nJetMax       = 1      ! max parton multiplicity in LHE (e.g. 1 for DY+1jet)
+
+! -----------------------------------------------------------------------
+! Underlying event / PDF (uncomment to match MG settings)
+! -----------------------------------------------------------------------
+! PDF:pSet                = LHAPDF6:NNPDF31_lo_as_0118
+! Tune:pp                 = 21     ! Monash 2013
+
+
+! -----------------------------------------------------------------------
+! Override the monash tune with our fit parameters
+! Default values are:
+! SpaceShower:alphaSvalue = 0.1365
+! TimeShower:alphaSvalue = 0.1365
+! SigmaProcess:alphaSvalue = 0.130
+! MultipartonInteractions:coreRadius = 0.4
+! MultipartonInteractions:coreFraction = 0.5
+! MultipartonInteractions:ecmPow = 0.215
+! -----------------------------------------------------------------------
+
+SpaceShower:alphaSvalue = 0.138
+TimeShower:alphaSvalue = 0.118
+SigmaProcess:alphaSvalue = 0.138
+MultipartonInteractions:coreRadius = 0.42
+MultipartonInteractions:coreFraction = 0.5
+MultipartonInteractions:ecmPow = 0.022
